@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,7 +27,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-pipeline = RAGPipeline()
+_pipeline = None
+
+def get_pipeline():
+    global _pipeline
+    if _pipeline is None:
+        _pipeline = RAGPipeline()
+    return _pipeline
 
 class ChatRequest(BaseModel):
     query: str
@@ -43,8 +49,11 @@ def serve_frontend():
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat_endpoint(req: ChatRequest):
-    answer = pipeline.process_query(req.query)
-    return ChatResponse(answer=answer)
+    try:
+        answer = get_pipeline().process_query(req.query)
+        return ChatResponse(answer=answer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
